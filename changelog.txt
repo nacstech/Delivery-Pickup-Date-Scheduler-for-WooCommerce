@@ -1,0 +1,65 @@
+2026-03-18 - version 1.0.25
+* Consolidated the recent approval-focused updates into one release.
+* Reworked request readers and hardened admin, checkout, reschedule, AJAX, and dashboard filter handling.
+* Improved calendar output, reminders handling, and schedule request processing.
+* Improved deactivation feedback disclosure, neutral wording, and consent messaging.
+* Added external service disclosure details for support email, deactivation feedback, and optional SMS gateway usage.
+* Removed leftover pro/license compatibility files and aligned public release metadata.
+* Replaced the remaining reviewer-sensitive request helper patterns with explicit nonce-validated field reads and removed the cart POST loop.
+
+2026-03-16 - version 1.0.22
+* Shortened the readme short description for WordPress.org parser compatibility.
+
+2026-03-16 - version 1.0.21
+* Added external service disclosure details for help email and SMS gateway integrations.
+
+2026-03-14 - version 1.0.20
+* Improved admin/query/input handling and versioned release consistency.
+
+2026-03-14 - version 1.0.19
+* Improved cart and checkout request handling for scheduling fields.
+
+2026-03-14 - version 1.0.18
+* Consolidated the plugin into a single full-feature build.
+
+2026-03-14 - version 1.0.17
+* Improved checkout block fallback behavior.
+
+2026-03-07 - version 1.0.14
+* Updated WooCommerce compatibility metadata.
+
+2026-03-07 - version 1.0.13
+* Improved checkout page compatibility safeguards.
+
+2026-03-07 - version 1.0.12
+* Updated WordPress and WooCommerce compatibility metadata.
+
+2026-03-07 - version 1.0.11
+* Added forward-compatible CSV export handling and safer default scheduling behavior.
+
+2026-03-07 - version 1.0.10
+* Set default required flags to off for new installs.
+
+2026-02-28 - version 1.0.9
+* Added help tips on key settings fields.
+
+2026-02-28 - version 1.0.8
+* Expanded Documentation tab guidance for cart and checkout usage.
+
+2026-02-28 - version 1.0.7
+* Improved cart schedule spacing and removed extra helper text.
+
+2026-02-28 - version 1.0.6
+* Improved Cart Block rendering behavior.
+
+2026-02-28 - version 1.0.5
+* Improved cart sidebar layout behavior.
+
+2026-02-28 - version 1.0.4
+* Improved cart layout integration.
+
+2026-02-28 - version 1.0.3
+* Improved Cart page visibility for block-based cart pages.
+
+2026-02-28 - version 1.0.2
+* Added cart and checkout display controls for delivery and pickup schedules.

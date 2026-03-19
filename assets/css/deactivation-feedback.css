@@ -1,0 +1,51 @@
+#nacs-deactivate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 100000;
+}
+
+#nacs-deactivate-modal {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 560px;
+    max-width: 90vw;
+    max-height: 85vh;
+    overflow: auto;
+    background: #fff;
+    border: 1px solid #ccd0d4;
+    border-radius: 8px;
+    padding: 18px;
+    z-index: 100001;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+#nacs-deactivate-modal .nacs-deactivate-reasons label {
+    display: block;
+    margin: 8px 0;
+}
+
+#nacs-deactivate-modal .nacs-deactivate-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+#nacs-deactivate-modal .nacs-deactivate-note {
+    color: #50575e;
+}
+
+#nacs-deactivate-error {
+    display: none;
+    color: #d63638;
+    font-weight: 600;
+    margin: 8px 0 10px;
+}
+
+.nacs-deactivate-details {
+    width: 100%;
+}

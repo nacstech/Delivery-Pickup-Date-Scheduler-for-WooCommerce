@@ -1,0 +1,34 @@
+.nacs-reschedule-account-wrap {
+    margin-top: 24px;
+    padding: 16px;
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.nacs-reschedule-form .form-row label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.nacs-reschedule-form .nacs-reschedule-date-display,
+.nacs-reschedule-form .nacs-reschedule-type,
+.nacs-reschedule-form .nacs-reschedule-slot,
+.nacs-reschedule-form textarea {
+    width: 100%;
+    max-width: 480px;
+}
+
+.nacs-reschedule-admin-wrap .nacs-reschedule-form .form-row {
+    margin-bottom: 10px;
+}
+
+.nacs-reschedule-form .nacs-reschedule-date-display {
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 20 20' fill='none'%3E%3Crect x='3' y='4' width='14' height='13' rx='2' stroke='%23646970' stroke-width='1.5'/%3E%3Cpath d='M6 2.8V5.2M14 2.8V5.2M3 7.5H17' stroke='%23646970' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+}
+
