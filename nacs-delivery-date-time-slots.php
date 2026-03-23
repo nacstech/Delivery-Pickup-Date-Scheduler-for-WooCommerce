@@ -3,7 +3,7 @@
  * Plugin Name: NACSTech Delivery and Pickup Date Time Scheduler for WooCommerce
  * Plugin URI: https://www.nacstech.in/delivery-pickup-date-scheduler
  * Description: Adds delivery and pickup date/time scheduling with advanced rules, notifications, analytics, exports, and calendar sync for WooCommerce checkout.
- * Version: 1.0.25
+ * Version: 1.0.27
  * Author: NACS Tech
  * Author URI: https://www.nacstech.in
  * Text Domain: nacstech-delivery-and-pickup-date-time-scheduler
@@ -39,7 +39,7 @@ if (
     return;
 }
 
-define('NACS_DDTS_VERSION', '1.0.25');
+define('NACS_DDTS_VERSION', '1.0.27');
 define('NACS_DDTS_FILE', __FILE__);
 define('NACS_DDTS_DIR', plugin_dir_path(__FILE__));
 define('NACS_DDTS_URL', plugin_dir_url(__FILE__));

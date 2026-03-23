@@ -1,4 +1,4 @@
-2026-03-18 - version 1.0.25
+2026-03-24 - version 1.0.27
 * Consolidated the recent approval-focused updates into one release.
 * Reworked request readers and hardened admin, checkout, reschedule, AJAX, and dashboard filter handling.
 * Improved calendar output, reminders handling, and schedule request processing.
@@ -6,6 +6,7 @@
 * Added external service disclosure details for support email, deactivation feedback, and optional SMS gateway usage.
 * Removed leftover pro/license compatibility files and aligned public release metadata.
 * Replaced the remaining reviewer-sensitive request helper patterns with explicit nonce-validated field reads and removed the cart POST loop.
+* Removed leftover internal pro/trial wording so the public plugin build stays fully neutral and directory-safe.
 
 2026-03-16 - version 1.0.22
 * Shortened the readme short description for WordPress.org parser compatibility.

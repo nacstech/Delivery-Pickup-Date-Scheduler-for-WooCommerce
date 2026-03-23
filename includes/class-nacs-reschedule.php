@@ -268,19 +268,24 @@ class NACS_Reschedule
             return;
         }
 
-        $post_data = $this->NACS_get_verified_my_account_post_data();
-        $submit = $post_data['nacs_reschedule_submit'] ?? '';
+        $order_id = isset($_POST['nacs_reschedule_order_id']) ? absint(sanitize_text_field(wp_unslash($_POST['nacs_reschedule_order_id']))) : 0;
+        $nonce = isset($_POST['nacs_reschedule_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_reschedule_nonce'])) : '';
+        if ($order_id <= 0) {
+            return;
+        }
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'nacs_reschedule_order_' . $order_id)) {
+            return;
+        }
+
+        $submit = isset($_POST['nacs_reschedule_submit']) ? sanitize_text_field(wp_unslash($_POST['nacs_reschedule_submit'])) : '';
         if ('1' !== $submit) {
             return;
         }
 
         if (! is_user_logged_in()) {
-            return;
-        }
-
-        $order_id = isset($post_data['nacs_reschedule_order_id']) ? absint($post_data['nacs_reschedule_order_id']) : 0;
-        if ($order_id <= 0) {
-            wc_add_notice(__('Invalid reschedule request.', 'nacstech-delivery-and-pickup-date-time-scheduler'), 'error');
             return;
         }
 
@@ -300,10 +305,10 @@ class NACS_Reschedule
             return;
         }
 
-        $type = isset($post_data['nacs_schedule_type']) ? sanitize_key($post_data['nacs_schedule_type']) : '';
-        $date = isset($post_data['nacs_schedule_date']) ? sanitize_text_field($post_data['nacs_schedule_date']) : '';
-        $slot = isset($post_data['nacs_schedule_slot']) ? sanitize_text_field($post_data['nacs_schedule_slot']) : '';
-        $instructions = isset($post_data['nacs_schedule_instructions']) ? sanitize_textarea_field($post_data['nacs_schedule_instructions']) : '';
+        $type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
+        $date = isset($_POST['nacs_schedule_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_schedule_date'])) : '';
+        $slot = isset($_POST['nacs_schedule_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_schedule_slot'])) : '';
+        $instructions = isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
 
         $errors = $this->NACS_validate_reschedule_selection($order, $type, $date, $slot, $instructions);
         if (! empty($errors)) {
@@ -330,8 +335,14 @@ class NACS_Reschedule
             return;
         }
 
-        $post_data = $this->NACS_get_verified_admin_post_data($order_id);
-        if (empty($post_data)) {
+        $nonce = isset($_POST['nacs_admin_reschedule_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_admin_reschedule_nonce'])) : '';
+        if ($order_id <= 0) {
+            return;
+        }
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'nacs_admin_reschedule_order_' . $order_id)) {
             return;
         }
 
@@ -340,14 +351,14 @@ class NACS_Reschedule
             return;
         }
 
-        $allow_customer = isset($post_data['nacs_allow_customer_reschedule']) && 'yes' === sanitize_key($post_data['nacs_allow_customer_reschedule']) ? 'yes' : '';
+        $allow_customer = isset($_POST['nacs_allow_customer_reschedule']) && 'yes' === sanitize_key(wp_unslash($_POST['nacs_allow_customer_reschedule'])) ? 'yes' : '';
         $order->update_meta_data(self::NACS_META_ALLOW_CUSTOMER_RESCHEDULE, $allow_customer);
         $order->save();
 
-        $type = isset($post_data['nacs_admin_schedule_type']) ? sanitize_key($post_data['nacs_admin_schedule_type']) : '';
-        $date = isset($post_data['nacs_admin_schedule_date']) ? sanitize_text_field($post_data['nacs_admin_schedule_date']) : '';
-        $slot = isset($post_data['nacs_admin_schedule_slot']) ? sanitize_text_field($post_data['nacs_admin_schedule_slot']) : '';
-        $instructions = isset($post_data['nacs_admin_schedule_instructions']) ? sanitize_textarea_field($post_data['nacs_admin_schedule_instructions']) : '';
+        $type = isset($_POST['nacs_admin_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_admin_schedule_type'])) : '';
+        $date = isset($_POST['nacs_admin_schedule_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_admin_schedule_date'])) : '';
+        $slot = isset($_POST['nacs_admin_schedule_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_admin_schedule_slot'])) : '';
+        $instructions = isset($_POST['nacs_admin_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_admin_schedule_instructions'])) : '';
 
         $errors = $this->NACS_validate_reschedule_selection($order, $type, $date, $slot, $instructions);
         if (! empty($errors)) {
@@ -878,56 +889,4 @@ class NACS_Reschedule
     /**
      * @return array<string, string>
      */
-    private function NACS_get_verified_my_account_post_data(): array
-    {
-        if (is_array($this->NACS_my_account_post_cache)) {
-            return $this->NACS_my_account_post_cache;
-        }
-
-        $this->NACS_my_account_post_cache = [];
-
-        $order_id = isset($_POST['nacs_reschedule_order_id']) ? absint(sanitize_text_field(wp_unslash($_POST['nacs_reschedule_order_id']))) : 0;
-        $nonce = isset($_POST['nacs_reschedule_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_reschedule_nonce'])) : '';
-
-        if ($order_id <= 0 || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_reschedule_order_' . $order_id)) {
-            return $this->NACS_my_account_post_cache;
-        }
-
-        return $this->NACS_my_account_post_cache = [
-            'nacs_reschedule_submit' => isset($_POST['nacs_reschedule_submit']) ? sanitize_text_field(wp_unslash($_POST['nacs_reschedule_submit'])) : '',
-            'nacs_reschedule_order_id' => (string) $order_id,
-            'nacs_schedule_type' => isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '',
-            'nacs_schedule_date' => isset($_POST['nacs_schedule_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_schedule_date'])) : '',
-            'nacs_schedule_slot' => isset($_POST['nacs_schedule_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_schedule_slot'])) : '',
-            'nacs_schedule_instructions' => isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '',
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function NACS_get_verified_admin_post_data(int $order_id): array
-    {
-        if (is_array($this->NACS_admin_post_cache)) {
-            return $this->NACS_admin_post_cache;
-        }
-
-        $this->NACS_admin_post_cache = [];
-        if ($order_id <= 0) {
-            return $this->NACS_admin_post_cache;
-        }
-
-        $nonce = isset($_POST['nacs_admin_reschedule_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_admin_reschedule_nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'nacs_admin_reschedule_order_' . $order_id)) {
-            return $this->NACS_admin_post_cache;
-        }
-
-        return $this->NACS_admin_post_cache = [
-            'nacs_admin_schedule_type' => isset($_POST['nacs_admin_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_admin_schedule_type'])) : '',
-            'nacs_admin_schedule_date' => isset($_POST['nacs_admin_schedule_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_admin_schedule_date'])) : '',
-            'nacs_admin_schedule_slot' => isset($_POST['nacs_admin_schedule_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_admin_schedule_slot'])) : '',
-            'nacs_admin_schedule_instructions' => isset($_POST['nacs_admin_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_admin_schedule_instructions'])) : '',
-        ];
-    }
-
 }

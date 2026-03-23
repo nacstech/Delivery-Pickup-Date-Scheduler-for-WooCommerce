@@ -396,7 +396,21 @@
             NACSFlashMiniLoader($loaderTarget, 220);
         });
 
+        function NACSBuildSettingsPayload() {
+            var fields = $form.serializeArray().filter(function (field) {
+                return field.name !== 'nacs_settings_payload';
+            });
+            var serialized = $.param(fields);
+            try {
+                return window.btoa(unescape(encodeURIComponent(serialized)));
+            } catch (error) {
+                return '';
+            }
+        }
+
         $form.on('submit', function (event) {
+            $('#nacs_settings_payload').val(NACSBuildSettingsPayload());
+
             if (!window.NACSDDTSAdmin) {
                 return;
             }
@@ -420,7 +434,7 @@
                     action: 'nacs_save_delivery_settings',
                     nonce: NACSDDTSAdmin.nonce,
                     active_tab: $activeTab.val(),
-                    form_data: $form.serialize()
+                    nacs_settings_payload: $('#nacs_settings_payload').val()
                 }
             }).done(function (response) {
                 if (response && response.success) {

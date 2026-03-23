@@ -15,12 +15,6 @@ class NACS_Checkout
 
     /** @var NACS_Settings */
     private $NACS_settings;
-    /** @var array<string, mixed>|null */
-    private $NACS_checkout_request_cache = null;
-    /** @var array<string, mixed>|null */
-    private $NACS_checkout_post_cache = null;
-    /** @var array<string, string>|null */
-    private $NACS_cart_schedule_post_cache = null;
     /** @var bool */
     private $NACS_shortcode_render_guard = false;
 
@@ -266,12 +260,37 @@ class NACS_Checkout
             return;
         }
 
-        $selected_type = $this->NACS_get_prefill_schedule_type();
+        $selected_type = $this->NACS_get_session_scalar('nacs_schedule_type', 'key');
+        $selected_date = $this->NACS_get_session_scalar('nacs_delivery_date');
+        $selected_display = $this->NACS_get_session_scalar('nacs_delivery_date_display');
+        $selected_slot = $this->NACS_get_session_scalar('nacs_delivery_slot');
+        $selected_instructions = $this->NACS_get_session_scalar('nacs_schedule_instructions', 'textarea');
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' !== $nonce && wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
+            $posted_type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
+            if ('' !== $posted_type) {
+                $selected_type = $posted_type;
+            }
+            $posted_date = isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
+            if ('' !== $posted_date) {
+                $selected_date = $posted_date;
+            }
+            $posted_display = isset($_POST['nacs_delivery_date_display']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date_display'])) : '';
+            if ('' !== $posted_display) {
+                $selected_display = $posted_display;
+            }
+            $posted_slot = isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
+            if ('' !== $posted_slot) {
+                $selected_slot = $posted_slot;
+            }
+            $posted_instructions = isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
+            if ('' !== $posted_instructions) {
+                $selected_instructions = $posted_instructions;
+            }
+        }
         if (! isset($available_types[$selected_type])) {
             $selected_type = array_key_first($available_types);
         }
-        $selected_date = $this->NACS_get_prefill_schedule_date();
-        $selected_display = $this->NACS_get_prefill_schedule_date_display();
         if ('' === $selected_display) {
             $selected_display = $this->NACS_get_display_date_from_ymd($selected_date);
         }
@@ -335,8 +354,6 @@ class NACS_Checkout
             $slot_options[$slot] = $slot;
         }
 
-        $selected_slot = $this->NACS_get_prefill_schedule_slot();
-
         woocommerce_form_field(
             'nacs_delivery_slot',
             [
@@ -355,7 +372,6 @@ class NACS_Checkout
         $delivery_instructions_enabled = $this->NACS_settings->NACS_is_delivery_instruction_enabled();
         $pickup_instructions_enabled = $this->NACS_settings->NACS_is_pickup_instruction_enabled();
         if ($delivery_instructions_enabled || $pickup_instructions_enabled) {
-            $selected_instructions = $this->NACS_get_submitted_schedule_instructions();
             $wrapper_class = ['form-row-wide'];
             if (! $instructions_enabled) {
                 $wrapper_class[] = 'nacs-hidden-field';
@@ -391,12 +407,37 @@ class NACS_Checkout
             return;
         }
 
-        $selected_type = $this->NACS_get_prefill_schedule_type();
+        $selected_type = $this->NACS_get_session_scalar('nacs_schedule_type', 'key');
+        $selected_date = $this->NACS_get_session_scalar('nacs_delivery_date');
+        $selected_display = $this->NACS_get_session_scalar('nacs_delivery_date_display');
+        $selected_slot = $this->NACS_get_session_scalar('nacs_delivery_slot');
+        $selected_instructions = $this->NACS_get_session_scalar('nacs_schedule_instructions', 'textarea');
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' !== $nonce && wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
+            $posted_type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
+            if ('' !== $posted_type) {
+                $selected_type = $posted_type;
+            }
+            $posted_date = isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
+            if ('' !== $posted_date) {
+                $selected_date = $posted_date;
+            }
+            $posted_display = isset($_POST['nacs_delivery_date_display']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date_display'])) : '';
+            if ('' !== $posted_display) {
+                $selected_display = $posted_display;
+            }
+            $posted_slot = isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
+            if ('' !== $posted_slot) {
+                $selected_slot = $posted_slot;
+            }
+            $posted_instructions = isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
+            if ('' !== $posted_instructions) {
+                $selected_instructions = $posted_instructions;
+            }
+        }
         if (! isset($available_types[$selected_type])) {
             $selected_type = array_key_first($available_types);
         }
-        $selected_date = $this->NACS_get_prefill_schedule_date();
-        $selected_display = $this->NACS_get_prefill_schedule_date_display();
         if ('' === $selected_display) {
             $selected_display = $this->NACS_get_display_date_from_ymd($selected_date);
         }
@@ -454,7 +495,6 @@ class NACS_Checkout
         foreach ($slots as $slot) {
             $slot_options[$slot] = $slot;
         }
-        $selected_slot = $this->NACS_get_prefill_schedule_slot();
         woocommerce_form_field(
             'nacs_delivery_slot',
             [
@@ -473,7 +513,6 @@ class NACS_Checkout
         $delivery_instructions_enabled = $this->NACS_settings->NACS_is_delivery_instruction_enabled();
         $pickup_instructions_enabled = $this->NACS_settings->NACS_is_pickup_instruction_enabled();
         if ($delivery_instructions_enabled || $pickup_instructions_enabled) {
-            $selected_instructions = $this->NACS_get_prefill_schedule_instructions();
             $wrapper_class = ['form-row-wide'];
             if (! $instructions_enabled) {
                 $wrapper_class[] = 'nacs-hidden-field';
@@ -503,13 +542,17 @@ class NACS_Checkout
             return;
         }
 
-        if (! $this->NACS_has_valid_checkout_nonce()) {
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
             return;
         }
 
-        $date = $this->NACS_get_submitted_schedule_date();
-        $slot = $this->NACS_get_submitted_schedule_slot();
-        $type = $this->NACS_get_submitted_schedule_type();
+        $date = isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
+        $slot = isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
+        $type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
         $shipping_method = $this->NACS_get_selected_shipping_method();
         $shipping_zone_id = $this->NACS_get_selected_shipping_zone_id();
         if (! isset($available_types[$type])) {
@@ -519,7 +562,7 @@ class NACS_Checkout
         $time_required = 'pickup' === $type ? $this->NACS_settings->NACS_is_pickup_time_required() : $this->NACS_settings->NACS_is_delivery_time_required();
         $instructions_enabled = 'pickup' === $type ? $this->NACS_settings->NACS_is_pickup_instruction_enabled() : $this->NACS_settings->NACS_is_delivery_instruction_enabled();
         $instructions_required = 'pickup' === $type ? $this->NACS_settings->NACS_is_pickup_instruction_required() : $this->NACS_settings->NACS_is_delivery_instruction_required();
-        $instructions = $this->NACS_get_submitted_schedule_instructions();
+        $instructions = isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
 
         if ('' === $date && $date_required) {
             wc_add_notice(
@@ -689,13 +732,17 @@ class NACS_Checkout
             return;
         }
 
-        if (! $this->NACS_has_valid_checkout_nonce()) {
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
             return;
         }
 
-        $date = $this->NACS_get_submitted_schedule_date();
-        $slot = $this->NACS_get_submitted_schedule_slot();
-        $type = $this->NACS_get_submitted_schedule_type();
+        $date = isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
+        $slot = isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
+        $type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
         $shipping_method = $this->NACS_get_selected_shipping_method();
         $shipping_zone_id = $this->NACS_get_selected_shipping_zone_id();
         if (! isset($available_types[$type])) {
@@ -705,7 +752,7 @@ class NACS_Checkout
         $time_required = 'pickup' === $type ? $this->NACS_settings->NACS_is_pickup_time_required() : $this->NACS_settings->NACS_is_delivery_time_required();
         $instructions_enabled = 'pickup' === $type ? $this->NACS_settings->NACS_is_pickup_instruction_enabled() : $this->NACS_settings->NACS_is_delivery_instruction_enabled();
         $instructions_required = 'pickup' === $type ? $this->NACS_settings->NACS_is_pickup_instruction_required() : $this->NACS_settings->NACS_is_delivery_instruction_required();
-        $instructions = $this->NACS_get_submitted_schedule_instructions();
+        $instructions = isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
 
         if ('' === $date && $date_required) {
             $errors->add(
@@ -864,14 +911,18 @@ class NACS_Checkout
             return;
         }
 
-        if (! $this->NACS_has_valid_checkout_nonce()) {
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
             return;
         }
 
-        $date = $this->NACS_get_submitted_schedule_date();
-        $slot = $this->NACS_get_submitted_schedule_slot();
-        $type = $this->NACS_get_submitted_schedule_type();
-        $instructions = $this->NACS_get_submitted_schedule_instructions();
+        $date = isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
+        $slot = isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
+        $type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
+        $instructions = isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
         if (! isset($available_types[$type])) {
             $type = array_key_first($available_types);
         }
@@ -930,13 +981,27 @@ class NACS_Checkout
             return;
         }
 
-        $type = $this->NACS_get_checkout_request_schedule_type();
+        $type = $this->NACS_get_session_scalar('nacs_schedule_type', 'key');
+        $date = $this->NACS_get_session_scalar('nacs_delivery_date');
+        $slot = $this->NACS_get_session_scalar('nacs_delivery_slot');
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' !== $nonce && wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
+            $posted_type = isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
+            if ('' !== $posted_type) {
+                $type = $posted_type;
+            }
+            $posted_date = isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
+            if ('' !== $posted_date) {
+                $date = $posted_date;
+            }
+            $posted_slot = isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
+            if ('' !== $posted_slot) {
+                $slot = $posted_slot;
+            }
+        }
         if (! isset($available_types[$type])) {
             $type = array_key_first($available_types);
         }
-
-        $date = $this->NACS_get_checkout_request_schedule_date();
-        $slot = $this->NACS_get_checkout_request_schedule_slot();
         if ('' === $date || '' === $slot || ! $this->NACS_is_valid_date($date)) {
             return;
         }
@@ -963,61 +1028,6 @@ class NACS_Checkout
         $cart->add_fee($fee_label, $amount, false);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function NACS_get_checkout_request_data(): array
-    {
-        if (is_array($this->NACS_checkout_request_cache)) {
-            return $this->NACS_checkout_request_cache;
-        }
-
-        $this->NACS_checkout_request_cache = [];
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
-            return $this->NACS_checkout_request_cache;
-        }
-
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Serialized checkout post_data is parsed and sanitized field-by-field below.
-        $post_data_raw = isset($_POST['post_data']) ? (string) wp_unslash($_POST['post_data']) : '';
-        if ('' === $post_data_raw) {
-            return $this->NACS_checkout_request_cache;
-        }
-
-        parse_str($post_data_raw, $parsed);
-        if (! is_array($parsed)) {
-            return $this->NACS_checkout_request_cache;
-        }
-
-        $type = $parsed['nacs_schedule_type'] ?? '';
-        if (is_scalar($type)) {
-            $this->NACS_checkout_request_cache['nacs_schedule_type'] = sanitize_key((string) $type);
-        }
-
-        $date = $parsed['nacs_delivery_date'] ?? '';
-        if (is_scalar($date)) {
-            $this->NACS_checkout_request_cache['nacs_delivery_date'] = sanitize_text_field((string) $date);
-        }
-
-        $slot = $parsed['nacs_delivery_slot'] ?? '';
-        if (is_scalar($slot)) {
-            $this->NACS_checkout_request_cache['nacs_delivery_slot'] = sanitize_text_field((string) $slot);
-        }
-
-        $shipping_methods = $parsed['shipping_method'] ?? [];
-        if (is_array($shipping_methods)) {
-            $sanitized_methods = [];
-            foreach ($shipping_methods as $shipping_method) {
-                if (is_scalar($shipping_method)) {
-                    $sanitized_methods[] = sanitize_text_field((string) $shipping_method);
-                }
-            }
-            $this->NACS_checkout_request_cache['shipping_method'] = $sanitized_methods;
-        }
-
-        return $this->NACS_checkout_request_cache;
-    }
-
     private function NACS_is_valid_date(string $date): bool
     {
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
@@ -1026,137 +1036,6 @@ class NACS_Checkout
 
         $parsed = \DateTime::createFromFormat('Y-m-d', $date);
         return $parsed && $parsed->format('Y-m-d') === $date;
-    }
-
-    private function NACS_has_valid_checkout_nonce(): bool
-    {
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        return '' !== $nonce && (bool) wp_verify_nonce($nonce, 'woocommerce-process_checkout');
-    }
-
-    private function NACS_get_submitted_schedule_type(): string
-    {
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
-            return '';
-        }
-
-        return isset($_POST['nacs_schedule_type']) ? sanitize_key(wp_unslash($_POST['nacs_schedule_type'])) : '';
-    }
-
-    private function NACS_get_submitted_schedule_date(): string
-    {
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
-            return '';
-        }
-
-        return isset($_POST['nacs_delivery_date']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date'])) : '';
-    }
-
-    private function NACS_get_submitted_schedule_date_display(): string
-    {
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
-            return '';
-        }
-
-        return isset($_POST['nacs_delivery_date_display']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_date_display'])) : '';
-    }
-
-    private function NACS_get_submitted_schedule_slot(): string
-    {
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
-            return '';
-        }
-
-        return isset($_POST['nacs_delivery_slot']) ? sanitize_text_field(wp_unslash($_POST['nacs_delivery_slot'])) : '';
-    }
-
-    private function NACS_get_submitted_schedule_instructions(): string
-    {
-        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
-            return '';
-        }
-
-        return isset($_POST['nacs_schedule_instructions']) ? sanitize_textarea_field(wp_unslash($_POST['nacs_schedule_instructions'])) : '';
-    }
-
-    private function NACS_get_prefill_schedule_type(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_type();
-        return '' !== $value ? $value : $this->NACS_get_session_scalar('nacs_schedule_type', 'key');
-    }
-
-    private function NACS_get_prefill_schedule_date(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_date();
-        return '' !== $value ? $value : $this->NACS_get_session_scalar('nacs_delivery_date');
-    }
-
-    private function NACS_get_prefill_schedule_date_display(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_date_display();
-        return '' !== $value ? $value : $this->NACS_get_session_scalar('nacs_delivery_date_display');
-    }
-
-    private function NACS_get_prefill_schedule_slot(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_slot();
-        return '' !== $value ? $value : $this->NACS_get_session_scalar('nacs_delivery_slot');
-    }
-
-    private function NACS_get_prefill_schedule_instructions(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_instructions();
-        return '' !== $value ? $value : $this->NACS_get_session_scalar('nacs_schedule_instructions', 'textarea');
-    }
-
-    private function NACS_get_checkout_request_schedule_type(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_type();
-        if ('' !== $value) {
-            return $value;
-        }
-
-        $data = $this->NACS_get_checkout_request_data();
-        if (isset($data['nacs_schedule_type']) && is_string($data['nacs_schedule_type']) && '' !== $data['nacs_schedule_type']) {
-            return $data['nacs_schedule_type'];
-        }
-
-        return $this->NACS_get_session_scalar('nacs_schedule_type', 'key');
-    }
-
-    private function NACS_get_checkout_request_schedule_date(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_date();
-        if ('' !== $value) {
-            return $value;
-        }
-
-        $data = $this->NACS_get_checkout_request_data();
-        if (isset($data['nacs_delivery_date']) && is_string($data['nacs_delivery_date']) && '' !== $data['nacs_delivery_date']) {
-            return sanitize_text_field($data['nacs_delivery_date']);
-        }
-
-        return $this->NACS_get_session_scalar('nacs_delivery_date');
-    }
-
-    private function NACS_get_checkout_request_schedule_slot(): string
-    {
-        $value = $this->NACS_get_submitted_schedule_slot();
-        if ('' !== $value) {
-            return $value;
-        }
-
-        $data = $this->NACS_get_checkout_request_data();
-        if (isset($data['nacs_delivery_slot']) && is_string($data['nacs_delivery_slot']) && '' !== $data['nacs_delivery_slot']) {
-            return sanitize_text_field($data['nacs_delivery_slot']);
-        }
-
-        return $this->NACS_get_session_scalar('nacs_delivery_slot');
     }
 
     private function NACS_get_session_scalar(string $key, string $sanitize = 'text'): string
@@ -1331,9 +1210,11 @@ class NACS_Checkout
 
     private function NACS_get_selected_shipping_method_with_instance(): string
     {
-        $checkout_data = $this->NACS_get_checkout_request_data();
-        if (isset($checkout_data['shipping_method']) && is_array($checkout_data['shipping_method']) && isset($checkout_data['shipping_method'][0])) {
-            return sanitize_text_field((string) $checkout_data['shipping_method'][0]);
+        $nonce = isset($_POST['woocommerce-process-checkout-nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce-process-checkout-nonce'])) : '';
+        if ('' !== $nonce && wp_verify_nonce($nonce, 'woocommerce-process_checkout')) {
+            if (isset($_POST['shipping_method']) && is_array($_POST['shipping_method']) && isset($_POST['shipping_method'][0]) && is_scalar($_POST['shipping_method'][0])) {
+                return sanitize_text_field(wp_unslash((string) $_POST['shipping_method'][0]));
+            }
         }
 
         if (function_exists('WC') && WC() && isset(WC()->session)) {

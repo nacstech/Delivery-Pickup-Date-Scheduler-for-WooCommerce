@@ -125,12 +125,35 @@ class NACS_Admin
 
     public function NACS_render_dashboard_widget(): void
     {
-        $status_filter = $this->NACS_get_dashboard_status_filter();
-        $date_filter = $this->NACS_get_dashboard_date_filter();
+        $status_filter = 'all';
+        $date_filter = '';
+        if (current_user_can('manage_woocommerce')) {
+            $has_filter = isset($_GET['nacs_dash_status']) || isset($_GET['nacs_dash_date']);
+            if ($has_filter) {
+                $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+                if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_dashboard_filters')) {
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only dashboard filter is validated immediately above.
+                    $status_filter = isset($_GET['nacs_dash_status']) ? sanitize_text_field(wp_unslash($_GET['nacs_dash_status'])) : 'all';
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only dashboard filter is validated immediately above.
+                    $date_filter = isset($_GET['nacs_dash_date']) ? sanitize_text_field(wp_unslash($_GET['nacs_dash_date'])) : '';
+                }
+            }
+        }
+        if ('all' !== $status_filter) {
+            $statuses = array_keys(wc_get_order_statuses());
+            if (! in_array($status_filter, $statuses, true)) {
+                $status_filter = 'all';
+            }
+        }
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_filter)) {
+            $date_filter = '';
+        }
+
         $orders = $this->NACS_get_dashboard_orders($status_filter, $date_filter);
         $all_statuses = wc_get_order_statuses();
 
         echo '<form method="get" action="' . esc_url(admin_url('index.php')) . '" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;">';
+        wp_nonce_field('nacs_dashboard_filters');
         echo '<label for="nacs_dash_status" style="font-weight:600;">' . esc_html__('Status', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</label>';
         echo '<select id="nacs_dash_status" name="nacs_dash_status">';
         echo '<option value="all"' . selected('all', $status_filter, false) . '>' . esc_html__('All statuses', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</option>';
@@ -241,78 +264,6 @@ class NACS_Admin
     private function NACS_get_order_schedule_instructions($order): string
     {
         return (string) $order->get_meta(NACS_Checkout::NACS_get_meta_instructions_key());
-    }
-
-    private function NACS_get_dashboard_status_filter(): string
-    {
-        $status = $this->NACS_get_dashboard_status_query();
-        if ('' === $status) {
-            $status = 'all';
-        }
-
-        if ('all' === $status) {
-            return 'all';
-        }
-
-        $statuses = array_keys(wc_get_order_statuses());
-        return in_array($status, $statuses, true) ? $status : 'all';
-    }
-
-    private function NACS_get_dashboard_date_filter(): string
-    {
-        $date = $this->NACS_get_dashboard_date_query();
-
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            return $date;
-        }
-
-        return '';
-    }
-
-    private function NACS_get_dashboard_status_query(): string
-    {
-        $value = filter_input(
-            INPUT_GET,
-            'nacs_dash_status',
-            FILTER_CALLBACK,
-            [
-                'options' => static function ($raw_value): string {
-                    if (! is_scalar($raw_value)) {
-                        return '';
-                    }
-
-                    return sanitize_text_field((string) $raw_value);
-                },
-            ]
-        );
-        if (! is_string($value) || '' === $value) {
-            return '';
-        }
-
-        return $value;
-    }
-
-    private function NACS_get_dashboard_date_query(): string
-    {
-        $value = filter_input(
-            INPUT_GET,
-            'nacs_dash_date',
-            FILTER_CALLBACK,
-            [
-                'options' => static function ($raw_value): string {
-                    if (! is_scalar($raw_value)) {
-                        return '';
-                    }
-
-                    return sanitize_text_field((string) $raw_value);
-                },
-            ]
-        );
-        if (! is_string($value) || '' === $value) {
-            return '';
-        }
-
-        return $value;
     }
 
     /**

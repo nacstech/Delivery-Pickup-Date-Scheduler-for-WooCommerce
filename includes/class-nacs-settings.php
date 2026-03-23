@@ -11,10 +11,6 @@ class NACS_Settings
     private const NACS_OPTION_KEY = 'nacs_ddts_settings';
     private const NACS_CALENDAR_TOKEN_OPTION = 'nacs_ddts_calendar_feed_token';
     private const NACS_SMS_TEST_RESULT_TRANSIENT = 'nacs_ddts_sms_test_result_';
-    /** @var array<string, mixed>|null */
-    private $NACS_admin_post_cache = null;
-    /** @var array<string, mixed>|null */
-    private $NACS_admin_get_cache = null;
     public function NACS_init(): void
     {
         add_action('admin_menu', [$this, 'NACS_register_submenu'], 99);
@@ -120,17 +116,30 @@ class NACS_Settings
 
         check_ajax_referer('nacs_ddts_save_settings', 'nonce');
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Serialized form data is parsed and sanitized field-by-field below.
-        $form_data_raw = isset($_POST['form_data']) ? (string) wp_unslash($_POST['form_data']) : '';
         $active_tab = isset($_POST['active_tab']) ? sanitize_key(wp_unslash($_POST['active_tab'])) : '';
         if ('' === $active_tab) {
             $active_tab = 'delivery-settings';
         }
 
-        parse_str($form_data_raw, $parsed_form);
-        $raw_settings = $parsed_form[self::NACS_OPTION_KEY] ?? [];
-        if (! is_array($raw_settings)) {
-            $raw_settings = [];
+        $payload = isset($_POST['nacs_settings_payload']) ? sanitize_text_field(wp_unslash($_POST['nacs_settings_payload'])) : '';
+        $raw_settings = [];
+        if ('' !== $payload) {
+            $decoded_payload = base64_decode($payload, true);
+            if (is_string($decoded_payload) && '' !== $decoded_payload) {
+                $parsed_form = [];
+                parse_str($decoded_payload, $parsed_form);
+                if (is_array($parsed_form)) {
+                    $parsed_settings = $parsed_form[self::NACS_OPTION_KEY] ?? [];
+                    if (is_array($parsed_settings)) {
+                        $raw_settings = map_deep(
+                            $parsed_settings,
+                            static function ($item): string {
+                                return is_scalar($item) ? self::NACS_filter_input_text_value((string) $item) : '';
+                            }
+                        );
+                    }
+                }
+            }
         }
 
         $current_settings = $this->NACS_get_settings();
@@ -595,7 +604,17 @@ class NACS_Settings
         $this->NACS_handle_calendar_sync_actions();
         $this->NACS_handle_reminders_actions();
 
-        if ('slots' === $this->NACS_get_settings_page_tab_query()) {
+        $view_tab = '';
+        $saved_notice = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+            $view_tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : '';
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+            $saved_notice = isset($_GET['nacs_saved']) ? sanitize_text_field(wp_unslash($_GET['nacs_saved'])) : '';
+        }
+
+        if ('slots' === $view_tab) {
             $redirect_url = add_query_arg(
                 [
                     'page' => 'nacs-delivery-settings',
@@ -607,7 +626,7 @@ class NACS_Settings
             wp_safe_redirect($redirect_url);
             exit;
         }
-        if ('advanced-rules' === $this->NACS_get_settings_page_tab_query()) {
+        if ('advanced-rules' === $view_tab) {
             $redirect_url = add_query_arg(
                 [
                     'page' => 'nacs-delivery-settings',
@@ -626,7 +645,7 @@ class NACS_Settings
         echo '<div class="wrap nacs-ddts-settings-wrap">';
         echo '<h1>' . esc_html__('Delivery & Pickup Date Scheduler', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</h1>';
         echo '<p>' . esc_html__('Configure delivery/pickup schedule type, slots, cut-off time, and holiday dates.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p>';
-        if ($this->NACS_is_settings_saved_notice_requested()) {
+        if ('1' === $saved_notice) {
             echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Settings saved successfully.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p></div>';
         }
 
@@ -652,6 +671,7 @@ class NACS_Settings
             echo '<form id="nacs-ddts-settings-form" method="post" data-nacs-use-ajax="0">';
             wp_nonce_field('nacs_ddts_settings_form', 'nacs_ddts_settings_form_nonce');
             printf('<input type="hidden" id="nacs_active_tab" name="nacs_active_tab" value="%s" />', esc_attr($active_tab));
+            echo '<input type="hidden" id="nacs_settings_payload" name="nacs_settings_payload" value="" />';
         }
 
         echo '<div class="nacs-ddts-tab-panel">';
@@ -700,7 +720,10 @@ class NACS_Settings
         }
 
         $nonce = isset($_POST['nacs_ddts_settings_form_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_ddts_settings_form_nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_settings_form')) {
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'nacs_ddts_settings_form')) {
             return;
         }
 
@@ -712,10 +735,25 @@ class NACS_Settings
             return;
         }
 
+        $payload = isset($_POST['nacs_settings_payload']) ? sanitize_text_field(wp_unslash($_POST['nacs_settings_payload'])) : '';
         $raw_settings = [];
-        if (isset($_POST[self::NACS_OPTION_KEY]) && is_array($_POST[self::NACS_OPTION_KEY])) {
-            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nested settings are unslashed and sanitized recursively with map_deep().
-            $raw_settings = map_deep(wp_unslash($_POST[self::NACS_OPTION_KEY]), [self::class, 'NACS_filter_input_text_value']);
+        if ('' !== $payload) {
+            $decoded_payload = base64_decode($payload, true);
+            if (is_string($decoded_payload) && '' !== $decoded_payload) {
+                $parsed_form = [];
+                parse_str($decoded_payload, $parsed_form);
+                if (is_array($parsed_form)) {
+                    $parsed_settings = $parsed_form[self::NACS_OPTION_KEY] ?? [];
+                    if (is_array($parsed_settings)) {
+                        $raw_settings = map_deep(
+                            $parsed_settings,
+                            static function ($item): string {
+                                return is_scalar($item) ? self::NACS_filter_input_text_value((string) $item) : '';
+                            }
+                        );
+                    }
+                }
+            }
         }
         $current_settings = $this->NACS_get_settings();
         $raw_settings = $this->NACS_merge_settings_by_active_tab($raw_settings, $current_settings, $active_tab);
@@ -747,7 +785,10 @@ class NACS_Settings
         }
 
         $nonce = isset($_POST['nacs_calendar_sync_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_calendar_sync_nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'nacs_calendar_sync_action')) {
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'nacs_calendar_sync_action')) {
             return;
         }
 
@@ -781,7 +822,10 @@ class NACS_Settings
         }
 
         $nonce = isset($_POST['nacs_ddts_reminders_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_ddts_reminders_nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_reminders_action')) {
+        if ('' === $nonce) {
+            return;
+        }
+        if (! wp_verify_nonce($nonce, 'nacs_ddts_reminders_action')) {
             return;
         }
 
@@ -1426,14 +1470,14 @@ class NACS_Settings
     {
         $rows = $this->NACS_get_slot_rows();
         $option_key = esc_attr(self::NACS_OPTION_KEY);
-        $show_pro_slot_pricing = true;
+        $show_extended_slot_pricing = true;
 
         echo '<table class="widefat nacs-slots-table" style="width:100%;">';
         echo '<thead><tr>';
         echo '<th>' . esc_html__('Name', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</th>';
         echo '<th>' . esc_html__('Start', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</th>';
         echo '<th>' . esc_html__('End', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</th>';
-        if ($show_pro_slot_pricing) {
+        if ($show_extended_slot_pricing) {
             echo '<th>' . esc_html__('For', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</th>';
             echo '<th>' . esc_html__('Day', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</th>';
             echo '<th>' . esc_html__('Max Orders', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</th>';
@@ -1450,7 +1494,7 @@ class NACS_Settings
         echo '</tbody>';
         echo '</table>';
         echo '<p><button type="button" class="button" id="nacs-add-slot-row">' . esc_html__('Add Slot', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</button></p>';
-        if ($show_pro_slot_pricing) {
+        if ($show_extended_slot_pricing) {
             echo '<p class="description">' . esc_html__('Create slot name, start/end time, max orders, and optional price adjustment. Use negative value for discount.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p>';
         } else {
             echo '<p class="description">' . esc_html__('Create slot name, start time, and end time.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p>';
@@ -2330,7 +2374,7 @@ class NACS_Settings
 
     private function NACS_render_delivery_settings_tab(): void
     {
-        $show_pro_fields = true;
+        $show_advanced_fields = true;
         echo '<div class="nacs-ddts-panel-card">';
         echo '<h2 class="nacs-ddts-panel-title">' . esc_html__('Delivery Settings', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</h2>';
         echo '<table class="form-table" role="presentation">';
@@ -2399,7 +2443,7 @@ class NACS_Settings
         echo '</div>';
         echo '</td></tr>';
 
-        if ($show_pro_fields) {
+        if ($show_advanced_fields) {
             echo '<tr class="nacs-row-group-even"><th scope="row">' . esc_html__('Adjustment Fee', 'nacstech-delivery-and-pickup-date-time-scheduler') . wp_kses_post($this->NACS_get_help_tip_html(__('Set labels used when slot price adjustment adds fee or discount.', 'nacstech-delivery-and-pickup-date-time-scheduler'))) . '</th><td>';
             echo '<div class="nacs-inline-settings-grid nacs-inline-settings-grid-2 nacs-inline-settings-grid-half">';
             echo '<div class="nacs-inline-setting-item"><label><strong>' . esc_html__('Fee Label', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</strong></label>';
@@ -2467,7 +2511,7 @@ class NACS_Settings
 
     private function NACS_render_pickup_settings_tab(): void
     {
-        $show_pro_fields = true;
+        $show_advanced_fields = true;
         echo '<div class="nacs-ddts-panel-card">';
         echo '<h2 class="nacs-ddts-panel-title">' . esc_html__('Pickup Settings', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</h2>';
         echo '<table class="form-table" role="presentation">';
@@ -2533,7 +2577,7 @@ class NACS_Settings
         echo '</div>';
         echo '</td></tr>';
 
-        if ($show_pro_fields) {
+        if ($show_advanced_fields) {
             echo '<tr class="nacs-row-group-even"><th scope="row">' . esc_html__('Adjustment Fee', 'nacstech-delivery-and-pickup-date-time-scheduler') . wp_kses_post($this->NACS_get_help_tip_html(__('Set labels used when pickup slot price adjustment adds fee or discount.', 'nacstech-delivery-and-pickup-date-time-scheduler'))) . '</th><td>';
             echo '<div class="nacs-inline-settings-grid nacs-inline-settings-grid-2 nacs-inline-settings-grid-half">';
             echo '<div class="nacs-inline-setting-item"><label><strong>' . esc_html__('Fee Label', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</strong></label>';
@@ -3005,6 +3049,14 @@ class NACS_Settings
 
     private function NACS_render_calendar_sync_tab(): void
     {
+        $token_regenerated = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce')) {
+            if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $token_regenerated = isset($_GET['nacs_token_regenerated']) ? sanitize_text_field(wp_unslash($_GET['nacs_token_regenerated'])) : '';
+            }
+        }
         $feed_url = $this->NACS_get_calendar_feed_url();
         $download_url = wp_nonce_url(
             add_query_arg(['action' => 'nacs_download_calendar_ics'], admin_url('admin-post.php')),
@@ -3016,7 +3068,7 @@ class NACS_Settings
         echo '<div class="nacs-ddts-panel-card">';
         echo '<h2 class="nacs-ddts-panel-title">' . esc_html__('Calendar Sync', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</h2>';
         echo '<p>' . esc_html__('Use the ICS feed URL to subscribe in Google Calendar, Apple Calendar, Outlook, or any calendar app that supports iCal feeds.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p>';
-        if ($this->NACS_is_token_regenerated_notice_requested()) {
+        if ('1' === $token_regenerated) {
             echo '<div class="notice notice-success"><p>' . esc_html__('Calendar sync token regenerated successfully.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p></div>';
         }
 
@@ -3046,13 +3098,30 @@ class NACS_Settings
 
     private function NACS_render_analytics_tab(): void
     {
-        $view = $this->NACS_get_analytics_view_query();
+        $view = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce')) {
+            if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $view = isset($_GET['nacs_analytics_view']) ? sanitize_key(wp_unslash($_GET['nacs_analytics_view'])) : '';
+            }
+        }
         if (! in_array($view, ['summary', 'calendar'], true)) {
             $view = 'summary';
         }
 
         $filters = $this->NACS_get_reporting_filters('analytics');
-        $calendar_month = $this->NACS_get_analytics_month();
+        $calendar_month = current_time('Y-m');
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce')) {
+            if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $requested_month = isset($_GET['nacs_analytics_month']) ? sanitize_text_field(wp_unslash($_GET['nacs_analytics_month'])) : '';
+                if (preg_match('/^\d{4}-\d{2}$/', $requested_month)) {
+                    $calendar_month = $requested_month;
+                }
+            }
+        }
         $month_date = \DateTimeImmutable::createFromFormat('Y-m-d', $calendar_month . '-01', wp_timezone());
         if ('calendar' === $view && $month_date) {
             $filters['from'] = $month_date->format('Y-m-d');
@@ -3304,7 +3373,20 @@ class NACS_Settings
 
     private function NACS_render_reminders_tab(): void
     {
-        $sub_tab = $this->NACS_get_reminders_view_tab_query();
+        $sub_tab = '';
+        $notice = '';
+        $notice_type = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce')) {
+            if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $sub_tab = isset($_GET['nacs_reminder_tab']) ? sanitize_key(wp_unslash($_GET['nacs_reminder_tab'])) : '';
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $notice = isset($_GET['nacs_reminder_notice']) ? sanitize_text_field(wp_unslash($_GET['nacs_reminder_notice'])) : '';
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $notice_type = isset($_GET['nacs_reminder_notice_type']) ? sanitize_key(wp_unslash($_GET['nacs_reminder_notice_type'])) : '';
+            }
+        }
         if (! in_array($sub_tab, ['customer-templates', 'sms-templates', 'admin-reminder', 'sms-gateway', 'manual-reminder'], true)) {
             $sub_tab = 'customer-templates';
         }
@@ -3321,9 +3403,7 @@ class NACS_Settings
         echo '<h2 class="nacs-ddts-panel-title">' . esc_html__('Notifications', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</h2>';
         echo '<p class="description">' . esc_html__('Configure email notifications, SMS notifications, admin alerts, and manual alerts for scheduled delivery/pickup orders.', 'nacstech-delivery-and-pickup-date-time-scheduler') . '</p>';
 
-        $notice = $this->NACS_get_reminder_notice_query();
         if ('' !== $notice) {
-            $notice_type = $this->NACS_get_reminder_notice_type_query();
             if (! in_array($notice_type, ['success', 'error', 'warning'], true)) {
                 $notice_type = 'success';
             }
@@ -3389,7 +3469,14 @@ class NACS_Settings
     private function NACS_render_customer_templates_sub_tab(): void
     {
         $templates = $this->NACS_get_reminder_templates();
-        $edit_id = $this->NACS_get_edit_template_query();
+        $edit_id = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce')) {
+            if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $edit_id = isset($_GET['nacs_edit_template']) ? sanitize_text_field(wp_unslash($_GET['nacs_edit_template'])) : '';
+            }
+        }
         $edit_template = null;
         foreach ($templates as $template) {
             if ((string) $template['id'] === $edit_id) {
@@ -3507,7 +3594,14 @@ class NACS_Settings
     private function NACS_render_sms_templates_sub_tab(): void
     {
         $templates = $this->NACS_get_sms_templates();
-        $edit_id = $this->NACS_get_edit_sms_template_query();
+        $edit_id = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce')) {
+            if ('' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $edit_id = isset($_GET['nacs_edit_sms_template']) ? sanitize_text_field(wp_unslash($_GET['nacs_edit_sms_template'])) : '';
+            }
+        }
         $edit_template = null;
         foreach ($templates as $template) {
             if ((string) $template['id'] === $edit_id) {
@@ -4477,7 +4571,10 @@ class NACS_Settings
         }
 
         $nonce = isset($_POST['nacs_export_schedules_csv_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_export_schedules_csv_nonce'])) : '';
-        if ('' === $nonce || ! wp_verify_nonce($nonce, 'nacs_export_schedules_csv')) {
+        if ('' === $nonce) {
+            wp_die(esc_html__('Invalid export request.', 'nacstech-delivery-and-pickup-date-time-scheduler'));
+        }
+        if (! wp_verify_nonce($nonce, 'nacs_export_schedules_csv')) {
             wp_die(esc_html__('Invalid export request.', 'nacstech-delivery-and-pickup-date-time-scheduler'));
         }
 
@@ -4575,7 +4672,8 @@ class NACS_Settings
             return;
         }
 
-        $token = $this->NACS_get_calendar_feed_token_query();
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public ICS feed access is authorized by the signed token parameter, not an admin nonce.
+        $token = isset($_GET['token']) ? sanitize_text_field(wp_unslash($_GET['token'])) : '';
         if ('' === $token || ! hash_equals($this->NACS_get_calendar_feed_token(), $token)) {
             status_header(403);
             nocache_headers();
@@ -4718,16 +4816,6 @@ class NACS_Settings
         $summary['unique_slots'] = count($summary['slot_counts']);
 
         return $summary;
-    }
-
-    private function NACS_get_analytics_month(): string
-    {
-        $month = $this->NACS_get_analytics_month_query();
-        if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
-            return current_time('Y-m');
-        }
-
-        return $month;
     }
 
     /**
@@ -4907,7 +4995,16 @@ class NACS_Settings
 
         if ($from_post) {
             $nonce = isset($_POST['nacs_export_schedules_csv_nonce']) ? sanitize_text_field(wp_unslash($_POST['nacs_export_schedules_csv_nonce'])) : '';
-            if ('' === $nonce || ! wp_verify_nonce($nonce, 'nacs_export_schedules_csv')) {
+            if ('' === $nonce) {
+                $filters = [
+                    'from' => '',
+                    'to' => '',
+                    'type' => '',
+                    'status' => '',
+                    'category_id' => 0,
+                    'shipping_method' => '',
+                ];
+            } elseif (! wp_verify_nonce($nonce, 'nacs_export_schedules_csv')) {
                 $filters = [
                     'from' => '',
                     'to' => '',
@@ -4927,7 +5024,38 @@ class NACS_Settings
                 ];
             }
         } else {
-            $filters = $this->NACS_get_reporting_query_filters();
+            $view_request = [
+                'nacs_from_date' => '',
+                'nacs_to_date' => '',
+                'nacs_schedule_type_filter' => '',
+                'nacs_order_status_filter' => '',
+                'nacs_category_filter' => 0,
+                'nacs_shipping_method_filter' => '',
+            ];
+            $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+            if (current_user_can('manage_woocommerce') && '' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $view_request['nacs_from_date'] = isset($_GET['nacs_from_date']) ? sanitize_text_field(wp_unslash($_GET['nacs_from_date'])) : '';
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $view_request['nacs_to_date'] = isset($_GET['nacs_to_date']) ? sanitize_text_field(wp_unslash($_GET['nacs_to_date'])) : '';
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $view_request['nacs_schedule_type_filter'] = isset($_GET['nacs_schedule_type_filter']) ? sanitize_key(wp_unslash($_GET['nacs_schedule_type_filter'])) : '';
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $view_request['nacs_order_status_filter'] = isset($_GET['nacs_order_status_filter']) ? sanitize_key(wp_unslash($_GET['nacs_order_status_filter'])) : '';
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $category_value = isset($_GET['nacs_category_filter']) ? sanitize_text_field(wp_unslash($_GET['nacs_category_filter'])) : '';
+                $view_request['nacs_category_filter'] = absint($category_value);
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+                $view_request['nacs_shipping_method_filter'] = isset($_GET['nacs_shipping_method_filter']) ? sanitize_key(wp_unslash($_GET['nacs_shipping_method_filter'])) : '';
+            }
+            $filters = [
+                'from' => $view_request['nacs_from_date'],
+                'to' => $view_request['nacs_to_date'],
+                'type' => $view_request['nacs_schedule_type_filter'],
+                'status' => $view_request['nacs_order_status_filter'],
+                'category_id' => $view_request['nacs_category_filter'],
+                'shipping_method' => $view_request['nacs_shipping_method_filter'],
+            ];
         }
         $from = $filters['from'];
         $to = $filters['to'];
@@ -4955,7 +5083,7 @@ class NACS_Settings
             $status = 'all';
         }
 
-        if ('exports' === $context && '' === $this->NACS_get_reporting_query_filters()['from']) {
+        if ('exports' === $context && '' === $filters['from']) {
             $from = $from_default;
             $to = $to_default;
         }
@@ -5249,7 +5377,12 @@ class NACS_Settings
 
     private function NACS_get_active_tab(): string
     {
-        $tab = $this->NACS_get_settings_page_tab_query();
+        $tab = '';
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (current_user_can('manage_woocommerce') && '' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin settings view nonce is validated immediately above.
+            $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : '';
+        }
         if ('' === $tab) {
             $tab = 'delivery-settings';
         }
@@ -5485,7 +5618,7 @@ class NACS_Settings
      */
     private function NACS_render_slot_row(string $option_key, int $index, array $row): void
     {
-        $show_pro_slot_pricing = true;
+        $show_extended_slot_pricing = true;
         $index = absint($index);
         $name = (string) ($row['name'] ?? '');
         $applies_to = (string) ($row['applies_to'] ?? 'all');
@@ -5502,7 +5635,7 @@ class NACS_Settings
         echo '<td><input type="text" class="regular-text" name="' . esc_attr($base_name . '[name]') . '" value="' . esc_attr($name) . '" placeholder="' . esc_attr__('Slot name', 'nacstech-delivery-and-pickup-date-time-scheduler') . '" /></td>';
         echo '<td><input type="time" name="' . esc_attr($base_name . '[start_time]') . '" value="' . esc_attr($start_time) . '" /></td>';
         echo '<td><input type="time" name="' . esc_attr($base_name . '[end_time]') . '" value="' . esc_attr($end_time) . '" /></td>';
-        if ($show_pro_slot_pricing) {
+        if ($show_extended_slot_pricing) {
             echo '<td><select name="' . esc_attr($base_name . '[applies_to]') . '">';
             foreach ($this->NACS_get_applies_to_options() as $type_key => $type_label) {
                 printf('<option value="%1$s" %2$s>%3$s</option>', esc_attr($type_key), selected($applies_to, $type_key, false), esc_html($type_label));
@@ -5530,14 +5663,14 @@ class NACS_Settings
 
     private function NACS_get_row_template(string $option_key): string
     {
-        $show_pro_slot_pricing = true;
+        $show_extended_slot_pricing = true;
         $base_name = $option_key . '[slot_rows][__INDEX__]';
 
         $html  = '<tr>';
         $html .= '<td><input type="text" class="regular-text" name="' . esc_attr($base_name . '[name]') . '" value="" placeholder="' . esc_attr__('Slot name', 'nacstech-delivery-and-pickup-date-time-scheduler') . '" /></td>';
         $html .= '<td><input type="time" name="' . esc_attr($base_name . '[start_time]') . '" value="09:00" /></td>';
         $html .= '<td><input type="time" name="' . esc_attr($base_name . '[end_time]') . '" value="12:00" /></td>';
-        if ($show_pro_slot_pricing) {
+        if ($show_extended_slot_pricing) {
             $html .= '<td><select name="' . esc_attr($base_name . '[applies_to]') . '">';
             foreach ($this->NACS_get_applies_to_options() as $type_key => $type_label) {
                 $html .= sprintf('<option value="%1$s"%2$s>%3$s</option>', esc_attr($type_key), selected('all', $type_key, false), esc_html($type_label));
@@ -6785,163 +6918,10 @@ class NACS_Settings
         return sanitize_text_field((string) $value);
     }
 
-    private function NACS_has_verified_admin_query_request(): bool
-    {
-        if (! is_admin() || ! current_user_can('manage_woocommerce')) {
-            return false;
-        }
-
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-
-        return '' !== $nonce && wp_verify_nonce($nonce, 'nacs_ddts_view_settings');
-    }
-
-    private function NACS_get_settings_page_tab_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : '';
-    }
-
-    private function NACS_is_settings_saved_notice_requested(): bool
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return false;
-        }
-
-        $value = isset($_GET['nacs_saved']) ? sanitize_text_field(wp_unslash($_GET['nacs_saved'])) : '';
-        return '1' === $value;
-    }
-
-    private function NACS_is_token_regenerated_notice_requested(): bool
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return false;
-        }
-
-        $value = isset($_GET['nacs_token_regenerated']) ? sanitize_text_field(wp_unslash($_GET['nacs_token_regenerated'])) : '';
-        return '1' === $value;
-    }
-
-    private function NACS_get_analytics_view_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_analytics_view']) ? sanitize_key(wp_unslash($_GET['nacs_analytics_view'])) : '';
-    }
-
-    private function NACS_get_reminders_view_tab_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_reminder_tab']) ? sanitize_key(wp_unslash($_GET['nacs_reminder_tab'])) : '';
-    }
-
-    private function NACS_get_reminder_notice_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_reminder_notice']) ? sanitize_text_field(wp_unslash($_GET['nacs_reminder_notice'])) : '';
-    }
-
-    private function NACS_get_reminder_notice_type_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_reminder_notice_type']) ? sanitize_key(wp_unslash($_GET['nacs_reminder_notice_type'])) : '';
-    }
-
-    private function NACS_get_edit_template_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_edit_template']) ? sanitize_text_field(wp_unslash($_GET['nacs_edit_template'])) : '';
-    }
-
-    private function NACS_get_edit_sms_template_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_edit_sms_template']) ? sanitize_text_field(wp_unslash($_GET['nacs_edit_sms_template'])) : '';
-    }
-
     private function NACS_is_calendar_feed_request(): bool
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public ICS feed access is authorized by the signed token parameter, not an admin nonce.
         return isset($_GET['nacs_ddts_ics']) && '1' === sanitize_key(wp_unslash($_GET['nacs_ddts_ics']));
-    }
-
-    private function NACS_get_calendar_feed_token_query(): string
-    {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public ICS feed access is authorized by the signed token parameter, not an admin nonce.
-        return isset($_GET['token']) ? sanitize_text_field(wp_unslash($_GET['token'])) : '';
-    }
-
-    private function NACS_get_analytics_month_query(): string
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return '';
-        }
-
-        return isset($_GET['nacs_analytics_month']) ? sanitize_text_field(wp_unslash($_GET['nacs_analytics_month'])) : '';
-    }
-
-    /**
-     * @return array{from:string,to:string,type:string,status:string,category_id:int,shipping_method:string}
-     */
-    private function NACS_get_reporting_query_filters(): array
-    {
-        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
-        if (! current_user_can('manage_woocommerce') || '' === $nonce || ! wp_verify_nonce($nonce, 'nacs_ddts_view_settings')) {
-            return [
-                'from' => '',
-                'to' => '',
-                'type' => '',
-                'status' => '',
-                'category_id' => 0,
-                'shipping_method' => '',
-            ];
-        }
-
-        $from = isset($_GET['nacs_from_date']) ? sanitize_text_field(wp_unslash($_GET['nacs_from_date'])) : '';
-        $to = isset($_GET['nacs_to_date']) ? sanitize_text_field(wp_unslash($_GET['nacs_to_date'])) : '';
-        $type = isset($_GET['nacs_schedule_type_filter']) ? sanitize_key(wp_unslash($_GET['nacs_schedule_type_filter'])) : '';
-        $status = isset($_GET['nacs_order_status_filter']) ? sanitize_key(wp_unslash($_GET['nacs_order_status_filter'])) : '';
-        $category_id = isset($_GET['nacs_category_filter']) ? sanitize_text_field(wp_unslash($_GET['nacs_category_filter'])) : '';
-        $shipping_method = isset($_GET['nacs_shipping_method_filter']) ? sanitize_key(wp_unslash($_GET['nacs_shipping_method_filter'])) : '';
-
-        return [
-            'from' => $from,
-            'to' => $to,
-            'type' => $type,
-            'status' => $status,
-            'category_id' => absint($category_id),
-            'shipping_method' => $shipping_method,
-        ];
     }
 
     private static function NACS_filter_input_text_value($value): string

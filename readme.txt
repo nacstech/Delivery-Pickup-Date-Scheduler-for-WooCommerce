@@ -4,7 +4,7 @@ Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.0.25
+Stable tag: 1.0.27
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,7 +72,9 @@ Service provider:
 Any SMS gateway selected and configured by the store owner.
 
 Terms of service and privacy policy:
-These depend on the SMS provider selected by the store owner. The store owner is responsible for reviewing and accepting the provider's terms and privacy policy before enabling SMS notifications.
+This plugin does not include, bundle, or enable any SMS provider by default. The plugin only sends SMS-related data if the store owner manually configures a third-party SMS gateway endpoint.
+
+Because the SMS service is chosen entirely by the store owner, the applicable terms of service and privacy policy are those of the selected SMS provider. The store owner is responsible for reviewing and accepting that provider's terms and privacy policy before enabling SMS notifications.
 
 == Installation ==
 
@@ -97,10 +99,11 @@ Yes. You can enable only delivery, only pickup, or both.
 
 == Changelog ==
 
-= 1.0.25 =
+= 1.0.27 =
 * Consolidated the recent approval-focused updates into one release.
 * Reworked request readers and hardened admin, checkout, reschedule, AJAX, and dashboard filter handling.
 * Improved deactivation feedback disclosure, neutral wording, and consent messaging.
 * Added external service disclosure details for support email, deactivation feedback, and optional SMS gateway usage.
 * Removed leftover pro/license compatibility files and aligned public release metadata.
 * Replaced the remaining reviewer-sensitive request helper patterns with explicit nonce-validated field reads and removed the cart POST loop.
+* Removed leftover internal pro/trial wording so the public plugin build stays fully neutral and directory-safe.

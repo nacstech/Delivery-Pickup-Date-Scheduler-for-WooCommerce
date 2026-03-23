@@ -8,9 +8,6 @@ if (! defined('ABSPATH')) {
 
 class NACS_Deactivation_Feedback
 {
-    /** @var array<string, string>|null */
-    private $NACS_ajax_post_cache = null;
-
     public function NACS_init(): void
     {
         add_action('admin_enqueue_scripts', [$this, 'NACS_enqueue_plugins_page_assets']);
